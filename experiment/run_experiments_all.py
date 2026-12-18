@@ -40,6 +40,10 @@ SOURCE_VARIANTS = {
     're51': ('re51_root', 'RABIT', 'section51-RABIT.patch'),
     'cubit51': ('cubit51_root', 'CUBIT', None),
 }
+# Build-only patches (CMakeLists.txt) applied to every prepared source before the
+# section patch. They let CMake find Boost and liburcu outside /usr (via
+# CMAKE_PREFIX_PATH, BOOST_ROOT or URCU_ROOT) and support Boost >= 1.89 and CMake 4.
+BUILD_PATCHES = {'RABIT': 'build-deps-RABIT.patch', 'CUBIT': 'build-deps-CUBIT.patch'}
 
 
 class IntegrityError(RuntimeError):
@@ -257,8 +261,11 @@ def configure_sources(args, selected):
         if getattr(args, attr) is not None:
             continue
         url, base = SOURCE_BASES[project]
+        build_patch = BUILD_PATCHES[project]
         spec = {'project': project, 'url': url, 'base': base, 'patch': patch,
-                'patch_sha256': sha256(PACKAGE / 'source_patches' / patch) if patch else None}
+                'patch_sha256': sha256(PACKAGE / 'source_patches' / patch) if patch else None,
+                'build_patch': build_patch,
+                'build_patch_sha256': sha256(PACKAGE / 'source_patches' / build_patch)}
         key = hashlib.sha256(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:16]
         destination = args.data_root / '.sources' / (role + '-' + key)
         setattr(args, attr, destination)
@@ -315,9 +322,12 @@ def prepare_sources(args):
         try:
             git('clone', '--shared', '--no-checkout', cache, temporary)
             git('-C', temporary, 'checkout', '--detach', spec['base'])
-            if spec['patch']:
-                patch = PACKAGE / 'source_patches' / spec['patch']
-                integrity(sha256(patch) == spec['patch_sha256'], 'Source patch changed during preparation')
+            for name, digest in ((spec['build_patch'], spec['build_patch_sha256']),
+                                 (spec['patch'], spec['patch_sha256'])):
+                if not name:
+                    continue
+                patch = PACKAGE / 'source_patches' / name
+                integrity(sha256(patch) == digest, 'Source patch changed during preparation')
                 git('-C', temporary, 'apply', '--check', patch)
                 git('-C', temporary, 'apply', patch)
             helper = temporary / 'get_cpu_ghz.sh'
@@ -837,8 +847,12 @@ def main(argv=None, with_bitmaps=False):
             if not binary.is_file() and args.stage in ('all', 'build', 'prepare'):
                 require(not explicit, 'Explicit binary is missing: ' + str(binary))
                 require(shutil.which('cmake'), 'Install CMake and native dependencies before building')
-                execute(args, ['cmake', '-S', source['root'], '-B', build, '-DCMAKE_BUILD_TYPE=Release'],
-                        args.output / 'build-logs' / (role + '-configure-' + str(time.time_ns())), args.prep_ids)
+                try:
+                    execute(args, ['cmake', '-S', source['root'], '-B', build, '-DCMAKE_BUILD_TYPE=Release'],
+                            args.output / 'build-logs' / (role + '-configure-' + str(time.time_ns())), args.prep_ids)
+                except RuntimeError as exc:
+                    raise RuntimeError(f'{exc}. If Boost or liburcu is installed outside /usr, set '
+                                       'CMAKE_PREFIX_PATH=<prefix>[:<prefix>...] (see experiment/README.md)') from exc
                 execute(args, ['cmake', '--build', build, '--target', 'nicolas', '-j2'],
                         args.output / 'build-logs' / (role + '-build-' + str(time.time_ns())), args.prep_ids)
             if binary.is_file():

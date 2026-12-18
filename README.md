@@ -28,6 +28,12 @@ The file src/bitmaps/rabit/table.cpp contains the implementation of our algorith
 
 RABIT relies on c++17, python3, liburcu(-dev), and the Boost library. 
 
+If Boost or liburcu is built locally rather than installed under /usr, export its install prefix(es) before building or running the experiments (no source change is needed):
+
+```sh
+export CMAKE_PREFIX_PATH=$HOME/local/boost:$HOME/local/urcu
+```
+
 First, use the following command to compile the entire project. 
 
 ```sh

@@ -1,6 +1,15 @@
 ### Sections 5.1 and 5.2
 
-Requires x86-64 Linux, Git, C++17, CMake, Boost filesystem/program_options/system, liburcu, `taskset` and GNU `/usr/bin/time`. Install the Python packages with `python -m pip install -r experiment/requirements.txt` (Python 3.11 recommended).
+Requires x86-64 Linux, Git, C++17, CMake 3.16+, Boost filesystem/program_options, liburcu, `taskset` and GNU `/usr/bin/time`. Install the Python packages with `python -m pip install -r experiment/requirements.txt` (Python 3.11 recommended).
+
+Boost and liburcu are found under the system prefixes by default. For local builds, export their install prefixes; the runner passes them to every CMake build:
+
+```sh
+export CMAKE_PREFIX_PATH=$HOME/local/boost:$HOME/local/urcu   # or BOOST_ROOT=... URCU_ROOT=...
+./run_experiments_all.py
+```
+
+The binaries record these library paths (RPATH), so `LD_LIBRARY_PATH` is not needed. The runner applies the build-only patches `source_patches/build-deps-*.patch` (CMakeLists.txt only) to every prepared source for this purpose.
 
 #### Run the experiments
 

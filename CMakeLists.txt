@@ -16,14 +16,23 @@ IF(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
     set(CMAKE_CXX_FLAGS "-g -ggdb -O3 -std=gnu++17 -fPIC -Wno-invalid-offsetof -Wno-deprecated-declarations")
     # set(CMAKE_CXX_FLAGS "-g -O3 -std=gnu++17 -fPIC")
 
-    include_directories("/usr/include/x86_64-linux-gnu")
-    include_directories("/usr/local/include")
     ADD_DEFINITIONS( "-DLINUX" )
-    set(BOOST_LIBRARYDIR /usr/lib/x86_64-linux-gnu)
-    set(BOOST_INCLUDEDIR /usr/include)
-    set(Boost_NO_SYSTEM_PATHS on)
-    find_package(Boost COMPONENTS filesystem program_options system REQUIRED)
 ENDIF(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+
+# Dependencies: Boost (filesystem, program_options) and liburcu.
+# Distribution packages are found automatically.
+find_package(Boost REQUIRED COMPONENTS filesystem program_options OPTIONAL_COMPONENTS system)
+
+find_path(URCU_INCLUDE_DIR NAMES urcu.h
+          HINTS ${URCU_ROOT} ENV URCU_ROOT PATH_SUFFIXES include)
+find_library(URCU_LIBRARIES NAMES urcu
+             HINTS ${URCU_ROOT} ENV URCU_ROOT PATH_SUFFIXES lib lib64)
+if(NOT URCU_INCLUDE_DIR OR NOT URCU_LIBRARIES)
+    message(FATAL_ERROR "liburcu not found. Install liburcu-dev, or point CMake to a local build "
+                        "with -DCMAKE_PREFIX_PATH=<prefix> or -DURCU_ROOT=<prefix>.")
+endif()
+
+include_directories(${Boost_INCLUDE_DIRS} ${URCU_INCLUDE_DIR})
 
 
 # get GHz from /proc/cpuinfo
@@ -34,11 +43,6 @@ execute_process(
 )
 
 add_definitions(-DCPU_GHZ=${CPU_GHZ})
-
-
-find_library(URCU_LIBRARIES 
-                NAMES urcu
-                HINTS "/usr/lib/x86_64-linux-gnu;/usr/local/lib")
 
 # fastbit
 set(FASTBIT_OBJ src/fastbit/bitvector_base.h
