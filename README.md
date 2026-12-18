@@ -56,3 +56,5 @@ Note that the datasets are large, and generating all of them may take hours. If 
 ```sh
 ./run_experiments_with_bitmaps.py bitmaps.zip
 ```
+
+The DuckDB integration and the microbenchmark instructions are available at https://github.com/junchangwang/duckdb-RABIT-bm. These experiments are run manually, following that repository's README.
